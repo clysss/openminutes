@@ -2,6 +2,7 @@ import { baseEnvSchema, parseEnv } from '@openminutes/core';
 import { z } from 'zod';
 
 const botEnvSchema = baseEnvSchema.extend({
+  OPENMINUTES_BROWSER_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   OPENMINUTES_CHROMIUM_ARGS: z
     .string()
     .default('[]')
