@@ -11,7 +11,7 @@ Google Meet refuses guests from automated browsers on servers (403, "You can't j
 
 ## Steps
 
-1. Create a Google account just for the bot. Its name is what others see (for example `OpenMinutes Notetaker`).
+1. Create a Google account just for the bot. Its name is what others see (for example `OpenMinutes Notetaker`). Set the account language to English: the bot currently recognizes English Meet controls and messages, and other languages may prevent it from joining or detecting the lobby.
 2. Add a recovery phone number, optionally 2-step verification, and use it for a few days (Gmail, a Meet call) before automating.
 3. Settings, Google Meet sign-in, Open Chromium. Sign in with the bot account directly in the embedded server browser, including any verification Google requests. The session is saved encrypted automatically; no script or JSON import is needed.
 4. Optionally save email and password for automatic sign-in when the session expires. With an authenticator app, add the Authenticator secret too (the setup key next to the QR code). If the server browser cannot sign in, use a session file, below.
