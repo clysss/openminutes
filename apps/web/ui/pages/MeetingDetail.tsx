@@ -269,12 +269,12 @@ export function MeetingDetail({ id }: { id: string }) {
                   </button>
                 </>
               )}
-              {meeting.platform === 'meet' &&
-                (meeting.status === 'joining' || meeting.status === 'in_lobby') && (
-                  <MeetJoinAssistance meetingId={id} />
-                )}
             </p>
           )}
+          {meeting.platform === 'meet' &&
+            (meeting.status === 'joining' || meeting.status === 'in_lobby') && (
+              <MeetJoinAssistance meetingId={id} />
+            )}
           {meeting.status === 'skipped' && (
             <p className="banner">
               The bot will not join this meeting. Your calendar keeps it listed, but it is not
