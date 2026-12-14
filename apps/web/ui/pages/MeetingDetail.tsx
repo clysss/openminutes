@@ -29,6 +29,7 @@ import { useBulk } from '../useBulk.js';
 import { usePolling } from '../usePolling.js';
 import { useShowChat } from '../useShowChat.js';
 import { downloadItems, moreItems } from './meetingMenus.js';
+import { MeetJoinAssistance } from './MeetJoinAssistance.js';
 
 export function MeetingDetail({ id }: { id: string }) {
   const load = useCallback(() => api.meeting(id), [id]);
@@ -268,6 +269,10 @@ export function MeetingDetail({ id }: { id: string }) {
                   </button>
                 </>
               )}
+              {meeting.platform === 'meet' &&
+                (meeting.status === 'joining' || meeting.status === 'in_lobby') && (
+                  <MeetJoinAssistance meetingId={id} />
+                )}
             </p>
           )}
           {meeting.status === 'skipped' && (
