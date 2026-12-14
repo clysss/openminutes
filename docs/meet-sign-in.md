@@ -30,6 +30,18 @@ Compose connects web and bot over a dedicated internal browser network, with the
 
 Google can still refuse a datacenter browser or request extra verification. This feature does not bypass those checks; the local session-file method remains available.
 
+## Assisting a meeting join
+
+Under Settings, Google Meet sign-in, enable **Google Meet join assistance** to show the server browser on each new Google Meet's meeting page while the bot is joining. It is off by default; changing it does not affect a join already in progress.
+
+Select **Stop bot and take control** and wait for the bot to pause before interacting. Each pause gives you five minutes, starting once the bot has stopped; the join fails if that time runs out. After helping, choose whether the browser is on the prejoin page, in the lobby, or already in the meeting, then resume the bot. The displayed suggestion may be uncertain: check the browser before choosing. You can pause and resume again if needed. If the automatic join encounters an error, the page remains available for five minutes for diagnosis. The browser disappears when the bot joins and recording begins.
+
+The job queue has an overall 24-hour limit for the join and recording combined, independent of the five-minute limit for each intervention. Meetings queued before this upgrade retain their earlier queue time limit; reschedule them to use the new limit.
+
+All signed-in administrators can see and control this browser, including any account or meeting information shown in it. API keys cannot access it. Use HTTPS and grant administrator access only to trusted people. The bot's microphone safety controls still apply; do not enter sensitive personal account details.
+
+This feature adds a database migration. Back up before upgrading; rolling back to an older version requires restoring that backup, see [upgrading](upgrading.md).
+
 ## Session file (when email and password is not enough)
 
 Do this on a computer with a display, not the server. Needs Node.js 22 and Chrome, Edge or Playwright Chromium.

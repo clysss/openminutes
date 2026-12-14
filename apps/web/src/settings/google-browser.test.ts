@@ -1,7 +1,7 @@
 import { googleBrowserToken } from '@openminutes/core';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
-import { googleBrowserRoutes } from './google-browser.js';
+import { googleBrowserRoutes, meetBrowserRoutes } from './google-browser.js';
 
 describe('Google browser proxy', () => {
   it('forwards commands with server authentication and disables caching', async () => {
@@ -56,5 +56,35 @@ describe('Google browser proxy', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  it('proxies only a valid meeting ID to its isolated bot browser', async () => {
+    const browserFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ image: 'jpeg' }));
+    const app = new Hono().route(
+      '/',
+      meetBrowserRoutes({
+        secret: 'test-secret',
+        googleBrowserUrl: 'http://bot:3001',
+        browserFetch,
+      }),
+    );
+    const id = '00000000-0000-4000-8000-000000000001';
+    const body = JSON.stringify({ id, action: 'pause' });
+    const response = await app.request(`/${id}/meet-browser`, { method: 'POST', body });
+    expect(browserFetch).toHaveBeenCalledWith(
+      new URL(`http://bot:3001/meet-browser/${id}`),
+      expect.objectContaining({
+        method: 'POST',
+        body,
+        redirect: 'error',
+        headers: {
+          authorization: `Bearer ${googleBrowserToken('test-secret')}`,
+          'content-type': 'application/json',
+        },
+      }),
+    );
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect((await app.request('/invalid/meet-browser')).status).toBe(400);
+    expect(browserFetch).toHaveBeenCalledTimes(1);
   });
 });
