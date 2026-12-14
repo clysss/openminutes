@@ -3,11 +3,21 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { googleBrowserInput, googleBrowserToken } from '@openminutes/core';
 import { z } from 'zod';
 import type { GoogleBrowserLogin } from './google-browser-login.js';
+import type { MeetAssistanceRegistry } from './meet-assistance.js';
 
 const command = z.object({
   id: z.uuid(),
   input: googleBrowserInput.optional(),
 });
+const meetCommand = z.discriminatedUnion('action', [
+  z.object({ id: z.uuid(), action: z.literal('pause') }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal('resume'),
+    stage: z.enum(['prejoin', 'lobby', 'connected']),
+  }),
+  z.object({ id: z.uuid(), action: z.literal('input'), input: googleBrowserInput }),
+]);
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -21,7 +31,11 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString()) as unknown;
 }
 
-export function googleBrowserServer(login: GoogleBrowserLogin, secret: string) {
+export function googleBrowserServer(
+  login: GoogleBrowserLogin,
+  secret: string,
+  meetings?: MeetAssistanceRegistry,
+) {
   const expected = Buffer.from(`Bearer ${googleBrowserToken(secret)}`);
   return createServer((req, res) => {
     void handle(req, res);
@@ -36,6 +50,51 @@ export function googleBrowserServer(login: GoogleBrowserLogin, secret: string) {
     const token = Buffer.from(req.headers.authorization ?? '');
     if (token.length !== expected.length || !timingSafeEqual(token, expected)) {
       send(401, { error: 'Not authorized' });
+      return;
+    }
+    const meetPath = /^\/meet-browser\/([0-9a-f-]+)$/i.exec(req.url ?? '');
+    if (meetPath && z.uuid().safeParse(meetPath[1]).success && meetings) {
+      const meetingId = meetPath[1];
+      if (!meetingId) {
+        send(404, { error: 'Not found' });
+        return;
+      }
+      const session = meetings.get(meetingId);
+      if (!session) {
+        send(404, { error: 'No active browser for this meeting' });
+        return;
+      }
+      try {
+        if (req.method === 'GET') {
+          await session.command(async () => {
+            if (meetings.get(meetingId) !== session) {
+              send(409, { error: 'Browser session changed' });
+              return;
+            }
+            send(200, await session.snapshot());
+          });
+        } else if (req.method === 'POST') {
+          const parsed = meetCommand.safeParse(await readBody(req).catch(() => undefined));
+          if (!parsed.success) {
+            send(400, { error: 'Invalid browser command' });
+            return;
+          }
+          const body = parsed.data;
+          await session.command(async () => {
+            if (meetings.get(meetingId) !== session || session.id !== body.id) {
+              send(409, { error: 'Browser session changed' });
+              return;
+            }
+            if (body.action === 'pause') await session.pause();
+            else if (body.action === 'resume') await session.resume(body.stage);
+            else await session.input(body.input);
+            send(200, { ok: true });
+          });
+        } else send(405, { error: 'Method not allowed' });
+      } catch (error) {
+        console.error('Meeting browser request failed', error);
+        send(409, { error: error instanceof Error ? error.message : 'Browser command failed' });
+      }
       return;
     }
     if (req.url !== '/google-browser') {

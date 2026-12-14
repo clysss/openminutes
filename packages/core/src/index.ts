@@ -356,6 +356,7 @@ export {
 export {
   failStuckMeetings,
   HEARTBEAT_INTERVAL_MS,
+  JOIN_GRACE_MS,
   lobbyTimeoutMessage,
   type StuckMeeting,
   type WatchdogLimits,

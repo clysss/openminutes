@@ -49,7 +49,7 @@ import { webhookSettingsRoutes } from './settings/webhooks.js';
 import { emitAfter, emitForPersonMeetings } from './meetings/webhook-triggers.js';
 import { botRoutes } from './settings/bot.js';
 import { googleSessionRoutes } from './settings/google-session.js';
-import { googleBrowserRoutes } from './settings/google-browser.js';
+import { googleBrowserRoutes, meetBrowserRoutes } from './settings/google-browser.js';
 import { microsoftSessionRoutes } from './settings/microsoft-session.js';
 import { limitsRoutes } from './settings/limits.js';
 import { timeZoneRoutes } from './settings/timezone.js';
@@ -153,6 +153,7 @@ export function createApp(deps: AppDeps): Hono {
   api.get('/version', (c) => c.json({ version: deps.version }));
   api.route('/', authRoutes(deps));
   api.use('/meetings/*', requireSession(deps));
+  api.route('/meetings', meetBrowserRoutes(deps));
   // Edits that change the minutes commit them to GitHub again, see queueGithubResync.
   api.use('/meetings/:id', resyncAfter(deps, ['PATCH']));
   api.use('/meetings/:id/summaries/edit', resyncAfter(deps, ['POST']));
