@@ -33,7 +33,7 @@ const browserLogin = new GoogleBrowserLogin(deps.settings, () =>
   }),
 );
 const browserServer = googleBrowserServer(browserLogin, env.OPENMINUTES_SECRET);
-browserServer.listen(env.OPENMINUTES_BROWSER_PORT, '0.0.0.0');
+browserServer.listen(env.OPENMINUTES_BROWSER_PORT, env.OPENMINUTES_BROWSER_HOST);
 
 const interrupted = await failInterruptedMeetings(db);
 if (interrupted.length > 0) {

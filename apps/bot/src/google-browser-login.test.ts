@@ -27,8 +27,15 @@ const cookie = {
 
 function fakeBrowser() {
   let cookies: (typeof cookie)[] = [];
+  let url = 'https://accounts.google.com/';
+  let accountVisible = false;
   const page = {
-    goto: vi.fn().mockResolvedValue(undefined),
+    goto: vi.fn((target: string) => {
+      url = target;
+      return Promise.resolve();
+    }),
+    url: () => url,
+    locator: () => ({ first: () => ({ isVisible: () => Promise.resolve(accountVisible) }) }),
     screenshot: vi.fn().mockResolvedValue(Buffer.from('jpeg')),
     isClosed: () => false,
     keyboard: {
@@ -57,6 +64,13 @@ function fakeBrowser() {
     browser,
     signIn: () => {
       cookies = [cookie];
+      url = 'https://myaccount.google.com/';
+      accountVisible = true;
+    },
+    challenge: () => {
+      cookies = [cookie];
+      url = 'https://accounts.google.com/v3/signin/challenge/ipp';
+      accountVisible = false;
     },
   };
 }
@@ -126,11 +140,15 @@ describe('server Google browser sign-in', () => {
     const { signIn, browser, page, login } = setup();
     await login.run(() => login.start());
     signIn();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    expect((await login.run(() => login.snapshot())).status).toBe('active');
+    vi.mocked(Date.now).mockReturnValue(now + 2000);
     const state = await login.run(() => login.snapshot());
     expect(state.status).toBe('completed');
     expect(state.image).toBeUndefined();
     expect(browser.close).toHaveBeenCalledTimes(1);
-    expect(page.goto).toHaveBeenLastCalledWith('https://meet.google.com/', expect.any(Object));
+    expect(page.goto).toHaveBeenCalledTimes(1);
     expect((await loadGoogleSession(settings))?.cookies[0]?.value).toBe(cookie.value);
     expect(JSON.stringify(await test.db.select().from(settingsTable))).not.toContain(cookie.value);
   });
@@ -144,7 +162,7 @@ describe('server Google browser sign-in', () => {
         // The monitor, not snapshot(), performs the save.
         expect(browser.close).toHaveBeenCalledTimes(1);
       },
-      { timeout: 3000 },
+      { timeout: 5000 },
     );
     expect((await login.run(() => login.snapshot())).status).toBe('completed');
   });
@@ -171,6 +189,10 @@ describe('server Google browser sign-in', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await instance.run(() => instance.start());
     signIn();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    await instance.run(() => instance.snapshot());
+    vi.mocked(Date.now).mockReturnValue(now + 2000);
     vi.spyOn(settings, 'set').mockRejectedValueOnce(new Error('database unavailable'));
     expect((await instance.run(() => instance.snapshot())).status).toBe('failed');
     expect(browser.close).toHaveBeenCalledTimes(1);
@@ -179,6 +201,29 @@ describe('server Google browser sign-in', () => {
     );
     login = unavailable;
     expect((await unavailable.run(() => unavailable.start())).status).toBe('failed');
+  });
+
+  it('does not navigate away or save while Google is still challenging the user', async () => {
+    const previous = await loadGoogleSession(settings);
+    const { challenge, signIn, page, browser, login } = setup();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    await login.run(() => login.start());
+    challenge();
+    vi.mocked(Date.now).mockReturnValue(now + 10_000);
+    expect((await login.run(() => login.snapshot())).status).toBe('active');
+    expect(page.goto).toHaveBeenCalledTimes(1);
+    expect(browser.close).not.toHaveBeenCalled();
+    expect(await loadGoogleSession(settings)).toEqual(previous);
+    signIn();
+    expect((await login.run(() => login.snapshot())).status).toBe('active');
+    challenge();
+    vi.mocked(Date.now).mockReturnValue(now + 12_000);
+    expect((await login.run(() => login.snapshot())).status).toBe('active');
+    signIn();
+    expect((await login.run(() => login.snapshot())).status).toBe('active');
+    vi.mocked(Date.now).mockReturnValue(now + 14_000);
+    expect((await login.run(() => login.snapshot())).status).toBe('completed');
   });
 
   it('authenticates internal requests and rejects stale or invalid input', async () => {

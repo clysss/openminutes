@@ -16,8 +16,11 @@ import {
 import { contextOptions, FINGERPRINT_ARGS } from './google-browser.js';
 
 const LIFETIME_MS = 10 * 60_000;
+const SETTLED_MS = 2_000;
 
-interface LoginPage extends Pick<Page, 'goto' | 'screenshot' | 'isClosed'> {
+interface LoginPage extends Pick<Page, 'screenshot' | 'isClosed' | 'url'> {
+  goto(...args: Parameters<Page['goto']>): Promise<unknown>;
+  locator(selector: string): { first(): { isVisible(): Promise<boolean> } };
   keyboard: Pick<Keyboard, 'insertText' | 'press'>;
   mouse: Pick<Mouse, 'move' | 'down' | 'up' | 'wheel'>;
 }
@@ -41,6 +44,8 @@ export class GoogleBrowserLogin {
   private timer?: ReturnType<typeof setTimeout>;
   private monitor?: ReturnType<typeof setTimeout>;
   private pending: Promise<unknown> = Promise.resolve();
+  private signedInAt: number | undefined;
+  private signedInUrl: string | undefined;
   private state: GoogleBrowserState = {
     id: null,
     status: 'idle',
@@ -135,17 +140,33 @@ export class GoogleBrowserLogin {
         await this.finish('failed', 'The browser was closed. Start a new browser.');
         return;
       }
-      if (
-        (await this.context.cookies('https://accounts.google.com')).some((c) => c.name === 'SID')
-      ) {
-        await this.page.goto('https://meet.google.com/', {
-          waitUntil: 'domcontentloaded',
-          timeout: 30_000,
-        });
-        const session = parseGoogleSession(JSON.stringify(await this.context.storageState()));
-        await saveGoogleSession(this.settings, session);
-        await this.finish('completed', 'Signed in. The session was saved encrypted on the server.');
+      const url = this.page.url();
+      const host = new URL(url).hostname;
+      const accountVisible =
+        (host === 'myaccount.google.com' || host === 'meet.google.com') &&
+        (await this.page.locator('[aria-label^="Google Account:"]').first().isVisible());
+      const hasCookie = (await this.context.cookies('https://accounts.google.com')).some(
+        (c) => c.name === 'SID',
+      );
+      if (!accountVisible || !hasCookie || this.page.url() !== url) {
+        this.signedInAt = undefined;
+        this.signedInUrl = undefined;
+        return;
       }
+      if (this.signedInUrl !== url || this.signedInAt === undefined) {
+        this.signedInUrl = url;
+        this.signedInAt = Date.now();
+        return;
+      }
+      if (Date.now() - this.signedInAt < SETTLED_MS) return;
+      const session = parseGoogleSession(JSON.stringify(await this.context.storageState()));
+      if (this.page.url() !== url) {
+        this.signedInAt = undefined;
+        this.signedInUrl = undefined;
+        return;
+      }
+      await saveGoogleSession(this.settings, session);
+      await this.finish('completed', 'Signed in. The session was saved encrypted on the server.');
     } catch (error) {
       console.error('Google browser sign-in failed', error);
       await this.finish('failed', 'The browser session failed. Check the bot logs and try again.');
@@ -187,6 +208,8 @@ export class GoogleBrowserLogin {
     this.browser = undefined;
     this.context = undefined;
     this.page = undefined;
+    this.signedInAt = undefined;
+    this.signedInUrl = undefined;
     await browser?.close();
     return { ...this.state };
   }
