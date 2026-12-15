@@ -35,17 +35,19 @@ const WAKE_HINT =
   'Keep this screen on while recording; your phone may stop recording when it sleeps.';
 
 function Notices() {
-  const { wakeLock, wasHidden, error, phase, waiting } = useRecorderSession();
+  const { wakeLock, wasHidden, error, phase, waiting, source } = useRecorderSession();
   const online = useOnline();
   const live = phase === 'recording' || phase === 'paused';
   useTicker(live, 1000);
   const gap = live && recorderSession.hasGap();
   return (
     <div className="record-notices" aria-live="polite">
-      {live && (wakeLock === 'unsupported' || wakeLock === 'refused') && (
-        <p className="notice warn">{WAKE_HINT}</p>
-      )}
-      {live && wasHidden && (
+      {live &&
+        source === 'microphone' &&
+        (wakeLock === 'unsupported' || wakeLock === 'refused') && (
+          <p className="notice warn">{WAKE_HINT}</p>
+        )}
+      {live && source === 'microphone' && wasHidden && (
         <p className="notice warn">
           This page was in the background. Your phone may have paused the recording, so check the
           length when you are done.
@@ -89,6 +91,8 @@ function Stage() {
     void recorderSession.stop();
   };
   const [speakers, setSpeakers] = useState(loadSpeakerPreference);
+  const [source, setSource] = useState<'microphone' | 'tab'>('microphone');
+  const [includeMicrophone, setIncludeMicrophone] = useState(false);
   const now = useMemo(() => new Date(), []);
   const range = useMemo(() => windowAround(now, 3, 24), [now]);
   const found = useLinkableEvents(range.from, range.to);
@@ -111,7 +115,7 @@ function Stage() {
         {formatDuration(elapsed)}
       </div>
       <p className="record-state" data-phase={phase}>
-        {STATE_TEXT[phase]}
+        {phase === 'starting' && source === 'tab' ? 'Starting tab audio' : STATE_TEXT[phase]}
         {phase === 'uploading' && session.chunks > 0 && (
           <>
             {' '}
@@ -119,7 +123,61 @@ function Stage() {
           </>
         )}
       </p>
-      <LevelMeter analyser={phase === 'recording' ? recorderSession.analyser : undefined} />
+      {source === 'tab' ? (
+        <div className="record-levels">
+          <span>Tab audio</span>
+          <LevelMeter
+            analyser={phase === 'recording' ? recorderSession.tabAnalyser : undefined}
+            label="Tab audio level"
+          />
+          {includeMicrophone && (
+            <>
+              <span>Microphone</span>
+              <LevelMeter
+                analyser={phase === 'recording' ? recorderSession.microphoneAnalyser : undefined}
+                label="Microphone level"
+              />
+            </>
+          )}
+        </div>
+      ) : (
+        <LevelMeter analyser={phase === 'recording' ? recorderSession.analyser : undefined} />
+      )}
+      {!live && (
+        <div className="record-source">
+          <label htmlFor="record-source">Audio source</label>
+          <select
+            id="record-source"
+            value={source}
+            disabled={busy}
+            onChange={(event) => {
+              setSource(event.target.value === 'tab' ? 'tab' : 'microphone');
+            }}
+          >
+            <option value="microphone">Microphone</option>
+            <option value="tab">Browser tab</option>
+          </select>
+          {source === 'tab' && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={includeMicrophone}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setIncludeMicrophone(event.target.checked);
+                  }}
+                />{' '}
+                Include my microphone
+              </label>
+              <p>
+                Select a browser tab and enable audio sharing. Chrome or Edge on desktop is
+                recommended.
+              </p>
+            </>
+          )}
+        </div>
+      )}
       {!live && (
         <EventPicker
           events={events}
@@ -164,7 +222,13 @@ function Stage() {
             <span className="record-side-spacer" />
           </>
         ) : (
-          <RecordStart disabled={busy} speakers={speakers} eventId={eventId} />
+          <RecordStart
+            disabled={busy}
+            speakers={speakers}
+            eventId={eventId}
+            source={source}
+            includeMicrophone={includeMicrophone}
+          />
         )}
       </div>
       <Notices />
@@ -176,10 +240,14 @@ function RecordStart({
   disabled,
   speakers,
   eventId,
+  source,
+  includeMicrophone,
 }: {
   disabled: boolean;
   speakers: number | undefined;
   eventId: string | undefined;
+  source: 'microphone' | 'tab';
+  includeMicrophone: boolean;
 }) {
   const config = usePhoneConfig();
   const [asking, setAsking] = useState(false);
@@ -203,7 +271,7 @@ function RecordStart({
           }}
           onConfirm={() => {
             setAsking(false);
-            void recorderSession.start(speakers, eventId);
+            void recorderSession.start(speakers, eventId, source, includeMicrophone);
           }}
         />
       )}
@@ -221,7 +289,8 @@ export function Record() {
         <div>
           <h1>Record</h1>
           <p className="lede">
-            Record a conversation with this device. It is transcribed afterwards.
+            Record a conversation with your microphone or a browser tab. It is transcribed
+            afterwards.
           </p>
         </div>
       </header>
