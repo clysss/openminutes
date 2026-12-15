@@ -98,7 +98,6 @@ function Stage() {
     () => session.source === 'tab' && Boolean(recorderSession.microphoneAnalyser),
   );
   const [asking, setAsking] = useState(false);
-  const [pendingSource, setPendingSource] = useState<'microphone' | 'tab'>('microphone');
   const config = usePhoneConfig();
   const now = useMemo(() => new Date(), []);
   const range = useMemo(() => windowAround(now, 3, 24), [now]);
@@ -144,30 +143,30 @@ function Stage() {
                 disabled={busy || !config || Boolean(tabUnavailable)}
                 onClick={() => {
                   setSource('tab');
-                  setPendingSource('tab');
-                  setAsking(true);
                 }}
-                aria-label="Choose a browser tab and start recording"
-                title="Choose a browser tab and start recording"
               >
-                <BrowserTabIcon /> Choose tab
+                <BrowserTabIcon /> Browser tab
               </button>
             </span>
           </div>
           {tabUnavailable && <p id="record-tab-unavailable">{tabUnavailable}</p>}
-          <label>
-            <input
-              type="checkbox"
-              checked={includeMicrophone}
-              disabled={busy}
-              onChange={(event) => {
-                setIncludeMicrophone(event.target.checked);
-              }}
-            />{' '}
-            Also include my microphone with tab audio
-          </label>
           {source === 'tab' && (
-            <p>Select a browser tab and enable audio sharing in the browser dialog.</p>
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={includeMicrophone}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setIncludeMicrophone(event.target.checked);
+                  }}
+                />{' '}
+                Include my microphone
+              </label>
+              <p>
+                Press the red record button, then choose a browser tab and enable audio sharing.
+              </p>
+            </>
           )}
         </div>
       )}
@@ -247,15 +246,12 @@ function Stage() {
             <span className="record-side-spacer" />
           </>
         ) : (
-          source === 'microphone' && (
-            <RecordStart
-              disabled={busy || !config}
-              onStart={() => {
-                setPendingSource('microphone');
-                setAsking(true);
-              }}
-            />
-          )
+          <RecordStart
+            disabled={busy || !config}
+            onStart={() => {
+              setAsking(true);
+            }}
+          />
         )}
       </div>
       {asking && config && (
@@ -266,7 +262,7 @@ function Stage() {
           }}
           onConfirm={() => {
             setAsking(false);
-            void recorderSession.start(speakers, eventId, pendingSource, includeMicrophone);
+            void recorderSession.start(speakers, eventId, source, includeMicrophone);
           }}
         />
       )}
