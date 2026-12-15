@@ -48,7 +48,9 @@ describe('Meet join assistance', () => {
       () => {
         throw new Error('Expected automatic operation to pause');
       },
-      (error) => expect(error).toMatchObject({ stage: 'lobby' }),
+      (error: unknown) => {
+        expect(error).toMatchObject({ stage: 'lobby' });
+      },
     );
     const pause = session.pause();
     await expect(session.input({ type: 'text', text: 'not yet' })).rejects.toThrow();
@@ -63,7 +65,9 @@ describe('Meet join assistance', () => {
       () => {
         throw new Error('Expected operation to be interrupted');
       },
-      (error) => expect(error).toBeInstanceOf(MeetJoinResumed),
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(MeetJoinResumed);
+      },
     );
     await session.resume('lobby');
     await Promise.all([automaticResult, blockedResult]);
@@ -83,7 +87,9 @@ describe('Meet join assistance', () => {
       () => {
         throw new Error('Expected operation to resume');
       },
-      (error) => expect(error).toMatchObject({ stage: 'prejoin' }),
+      (error: unknown) => {
+        expect(error).toMatchObject({ stage: 'prejoin' });
+      },
     );
     await session.resume('prejoin');
     await resumed;
@@ -95,7 +101,11 @@ describe('Meet join assistance', () => {
       () => {
         throw new Error('Expected session to time out');
       },
-      (error) => expect(error).toMatchObject({ message: expect.stringContaining('timed out') }),
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(Error);
+        if (!(error instanceof Error)) throw error;
+        expect(error.message).toContain('timed out');
+      },
     );
     await vi.advanceTimersByTimeAsync(300_000);
     await expired;
@@ -112,7 +122,11 @@ describe('Meet join assistance', () => {
       () => {
         throw new Error('Expected session to time out');
       },
-      (error) => expect(error).toMatchObject({ message: expect.stringContaining('timed out') }),
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(Error);
+        if (!(error instanceof Error)) throw error;
+        expect(error.message).toContain('timed out');
+      },
     );
     await vi.advanceTimersByTimeAsync(0);
     expect(await session.snapshot()).toMatchObject({
