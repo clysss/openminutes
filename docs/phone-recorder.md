@@ -45,7 +45,7 @@ The level meter shows whether the selected audio source has sound. For microphon
 
 ### Record a browser tab
 
-On a desktop in Chrome or Edge, select **Browser tab** at the top of Record. The button is disabled with an explanation if tab recording is unavailable. Optionally select **Include my microphone** to capture your voice as well. After the consent reminder, choose the tab in the browser's sharing dialog and enable tab audio sharing. Use headphones to avoid echo when including the microphone. Only audio is recorded, not the shared video.
+On a desktop in Chrome or Edge, select **Browser tab** at the top of Record. The button is disabled with an explanation if tab recording is unavailable. Optionally select **Include my microphone** to capture your voice as well. Press the red record button and confirm the consent reminder; then choose the tab in the browser's sharing dialog and enable tab audio sharing. Use headphones to avoid echo when including the microphone. Only audio is recorded, not the shared video.
 
 Separate level meters show the tab and, if enabled, microphone audio. The recording uses the same local storage, upload and transcription flow as a microphone recording. Stopping the browser's tab sharing also stops and saves the recording. Tab audio capture is browser-dependent and is generally unavailable on phones. If no audio is shared, select a browser tab and enable audio sharing in the browser dialog.
 
