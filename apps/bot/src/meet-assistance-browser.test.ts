@@ -1,14 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import type { Database } from '@openminutes/db';
-import { meet } from '@openminutes/platforms';
+import { fixturePage, meet } from '@openminutes/platforms';
 import { chromium } from 'playwright-core';
 import { describe, expect, it, vi } from 'vitest';
 import { MeetAssistance } from './meet-assistance.js';
 
-const fixture = readFileSync(
-  new URL('../../../packages/platforms/fixtures/meet/index.html', import.meta.url),
-  'utf8',
-);
+const fixture = fixturePage(new URL('https://meet.google.com/abc-defg-hij'));
+if (!fixture) throw new Error('Missing Meet fixture');
 
 describe.skipIf(!existsSync(chromium.executablePath()))('Meet assistance with Chromium', () => {
   it('pauses at prejoin, accepts input, and resumes safely from the signed-in lobby', async () => {
@@ -29,14 +27,18 @@ describe.skipIf(!existsSync(chromium.executablePath()))('Meet assistance with Ch
       } as unknown as Database;
       const assistance = new MeetAssistance(page, db, 'm', new Date(), 10_000);
       const onLobby = vi.fn();
-      const joining = meet.join(page, 'https://meet.google.com/abc-defg-hij?lobby=3000', {
-        displayName: 'Bot',
-        cameraOn: false,
-        lobbyTimeoutMs: 10_000,
-        signedIn: true,
-        onLobby,
-        meetAssistance: assistance,
-      });
+      const joining = meet.join(
+        page,
+        'https://meet.google.com/abc-defg-hij?lobby=3000&dialogAfter=0',
+        {
+          displayName: 'Bot',
+          cameraOn: false,
+          lobbyTimeoutMs: 10_000,
+          signedIn: true,
+          onLobby,
+          meetAssistance: assistance,
+        },
+      );
       void joining.catch(() => undefined);
       await assistance.pause();
       expect((await assistance.snapshot()).suggestion).toBe('prejoin');
@@ -57,6 +59,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))('Meet assistance with Ch
         .toBe('connected');
       await assistance.resume('connected');
       await joining;
+      expect(await page.locator('[data-disable-scrim-click-to-close]').count()).toBe(0);
       expect(await page.locator('[data-participant-id]').count()).toBeGreaterThan(0);
     } finally {
       await browser.close();

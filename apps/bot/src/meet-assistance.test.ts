@@ -12,7 +12,11 @@ function setup() {
   const returning = vi.fn().mockResolvedValue([{ id: 'meeting' }]);
   const set = vi.fn(() => ({ where: () => ({ returning }) }));
   const db = { update: () => ({ set }) } as unknown as Database;
-  const locator = { first: () => locator, isVisible: () => Promise.resolve(false) };
+  const locator = {
+    first: () => locator,
+    filter: () => locator,
+    isVisible: () => Promise.resolve(false),
+  };
   const insertText = vi.fn();
   const page = {
     once: vi.fn(),
@@ -40,7 +44,12 @@ describe('Meet join assistance', () => {
       finish = resolve;
     });
     const automatic = session.run(() => pending);
-    const automaticResult = expect(automatic).rejects.toMatchObject({ stage: 'lobby' });
+    const automaticResult = automatic.then(
+      () => {
+        throw new Error('Expected automatic operation to pause');
+      },
+      (error) => expect(error).toMatchObject({ stage: 'lobby' }),
+    );
     const pause = session.pause();
     await expect(session.input({ type: 'text', text: 'not yet' })).rejects.toThrow();
     finish();
@@ -50,7 +59,12 @@ describe('Meet join assistance', () => {
     expect(insertText).toHaveBeenCalledWith('hello');
     const next = vi.fn(() => Promise.resolve());
     const blocked = session.run(next);
-    const blockedResult = expect(blocked).rejects.toBeInstanceOf(MeetJoinResumed);
+    const blockedResult = blocked.then(
+      () => {
+        throw new Error('Expected operation to be interrupted');
+      },
+      (error) => expect(error).toBeInstanceOf(MeetJoinResumed),
+    );
     await session.resume('lobby');
     await Promise.all([automaticResult, blockedResult]);
     expect(next).not.toHaveBeenCalled();
@@ -65,14 +79,24 @@ describe('Meet join assistance', () => {
     expect(Date.parse(first.expiresAt ?? '') - Date.now()).toBe(300_000);
     await vi.advanceTimersByTimeAsync(200_000);
     const waiting = session.run(() => Promise.resolve());
-    const resumed = expect(waiting).rejects.toMatchObject({ stage: 'prejoin' });
+    const resumed = waiting.then(
+      () => {
+        throw new Error('Expected operation to resume');
+      },
+      (error) => expect(error).toMatchObject({ stage: 'prejoin' }),
+    );
     await session.resume('prejoin');
     await resumed;
     await session.pause();
     const second = await session.snapshot();
     expect(Date.parse(second.expiresAt ?? '') - Date.now()).toBe(300_000);
     const waitingAgain = session.run(() => Promise.resolve());
-    const expired = expect(waitingAgain).rejects.toThrow('timed out');
+    const expired = waitingAgain.then(
+      () => {
+        throw new Error('Expected session to time out');
+      },
+      (error) => expect(error).toMatchObject({ message: expect.stringContaining('timed out') }),
+    );
     await vi.advanceTimersByTimeAsync(300_000);
     await expired;
     await expect(session.resume('lobby')).rejects.toThrow('timed out');
@@ -84,7 +108,12 @@ describe('Meet join assistance', () => {
     vi.useFakeTimers();
     const { session } = setup();
     const waiting = session.waitForHelp(new Error('Prejoin did not load'));
-    const expired = expect(waiting).rejects.toThrow('timed out');
+    const expired = waiting.then(
+      () => {
+        throw new Error('Expected session to time out');
+      },
+      (error) => expect(error).toMatchObject({ message: expect.stringContaining('timed out') }),
+    );
     await vi.advanceTimersByTimeAsync(0);
     expect(await session.snapshot()).toMatchObject({
       mode: 'manual',

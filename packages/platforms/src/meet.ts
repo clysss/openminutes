@@ -161,7 +161,7 @@ async function assistedJoin(page: Page, url: string, options: JoinOptions): Prom
           throw new JoinError('lobby_timeout', 'Nobody admitted the bot before the lobby timeout');
         await assistance.run(() => page.waitForTimeout(POLL_INTERVAL_MS));
       } else {
-        await assistance.run(() => Promise.resolve());
+        await assistance.run(() => dismissDialogs(page));
         if (assistance.complete()) return;
       }
     } catch (error) {
