@@ -1,5 +1,26 @@
 import { openMicrophone } from './microphone.js';
 
+export function tabCaptureUnavailableReason(): string | undefined {
+  if (!window.isSecureContext) return 'Tab recording requires HTTPS or localhost.';
+  if (
+    !('mediaDevices' in navigator) ||
+    typeof navigator.mediaDevices.getDisplayMedia !== 'function' ||
+    typeof MediaRecorder === 'undefined' ||
+    typeof AudioContext === 'undefined'
+  ) {
+    return 'This browser does not support tab audio recording. Use Chrome or Edge on a desktop.';
+  }
+  const { userAgent, maxTouchPoints } = navigator;
+  if (
+    !/(?:Chrome|Chromium|Edg)\//.test(userAgent) ||
+    /Android|iPhone|iPad|iPod/.test(userAgent) ||
+    (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+  ) {
+    return 'Tab audio recording requires a desktop Chromium browser, such as Chrome or Edge.';
+  }
+  return undefined;
+}
+
 export interface TabCapture {
   stream: MediaStream;
   tabAnalyser: AnalyserNode;

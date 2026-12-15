@@ -79,6 +79,35 @@
   color: var(--muted);
   font-size: 0.875rem;
   text-align: center;
+  width: 100%;
+}
+
+.record-source-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.record-source-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.record-source-buttons button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.record-source-tab {
+  display: inline-flex;
+}
+
+.record-source-tab[title] button:disabled {
+  pointer-events: none;
 }
 
 .record-source p {

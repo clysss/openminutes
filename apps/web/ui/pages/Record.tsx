@@ -4,6 +4,7 @@ import { Brand } from '../Brand.js';
 import { useConfirm } from '../Confirm.js';
 import { EventPicker, useLinkableEvents, windowAround } from '../EventPicker.js';
 import { formatDuration } from '../format.js';
+import { BrowserTabIcon, PhoneIcon } from '../icons.js';
 import { ConsentDialog } from '../recorder/ConsentDialog.js';
 import {
   useFinishRedirect,
@@ -16,6 +17,7 @@ import { LevelMeter } from '../recorder/LevelMeter.js';
 import { recorderSession, type Phase } from '../recorder/session.js';
 import { SpeakerCountSelect } from '../recorder/SpeakerCountSelect.js';
 import { loadSpeakerPreference, saveSpeakerPreference } from '../recorder/speakerPreference.js';
+import { tabCaptureUnavailableReason } from '../recorder/tab.js';
 import { UnfinishedBanner } from '../recorder/UnfinishedBanner.js';
 import '../recorder/recorder.css';
 
@@ -91,8 +93,10 @@ function Stage() {
     void recorderSession.stop();
   };
   const [speakers, setSpeakers] = useState(loadSpeakerPreference);
-  const [source, setSource] = useState<'microphone' | 'tab'>('microphone');
-  const [includeMicrophone, setIncludeMicrophone] = useState(false);
+  const [source, setSource] = useState<'microphone' | 'tab'>(session.source);
+  const [includeMicrophone, setIncludeMicrophone] = useState(
+    () => session.source === 'tab' && Boolean(recorderSession.microphoneAnalyser),
+  );
   const now = useMemo(() => new Date(), []);
   const range = useMemo(() => windowAround(now, 3, 24), [now]);
   const found = useLinkableEvents(range.from, range.to);
@@ -108,9 +112,60 @@ function Stage() {
     if (suggestedId && hint) setSpeakers(hint);
   }, [suggestedId, suggestedPeople]);
   const busy = phase === 'starting' || phase === 'stopping' || phase === 'uploading';
+  const tabUnavailable = tabCaptureUnavailableReason();
 
   return (
     <section className="record-stage" aria-label="Recorder">
+      {!live && (
+        <div className="record-source" role="group" aria-label="Audio source">
+          <div className="record-source-buttons">
+            <button
+              type="button"
+              aria-pressed={source === 'microphone'}
+              disabled={busy}
+              onClick={() => {
+                setSource('microphone');
+              }}
+            >
+              <PhoneIcon /> Microphone
+            </button>
+            <span
+              className="record-source-tab"
+              title={tabUnavailable}
+              tabIndex={tabUnavailable ? 0 : undefined}
+              aria-describedby={tabUnavailable ? 'record-tab-unavailable' : undefined}
+            >
+              <button
+                type="button"
+                aria-pressed={source === 'tab'}
+                disabled={busy || Boolean(tabUnavailable)}
+                onClick={() => {
+                  setSource('tab');
+                }}
+              >
+                <BrowserTabIcon /> Browser tab
+              </button>
+            </span>
+          </div>
+          {tabUnavailable && <p id="record-tab-unavailable">{tabUnavailable}</p>}
+          {source === 'tab' && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={includeMicrophone}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setIncludeMicrophone(event.target.checked);
+                  }}
+                />{' '}
+                Include my microphone
+              </label>
+              <p>Select a browser tab and enable audio sharing.</p>
+            </>
+          )}
+        </div>
+      )}
       <div className="record-time" role="timer" aria-label="Elapsed time">
         {formatDuration(elapsed)}
       </div>
@@ -142,41 +197,6 @@ function Stage() {
         </div>
       ) : (
         <LevelMeter analyser={phase === 'recording' ? recorderSession.analyser : undefined} />
-      )}
-      {!live && (
-        <div className="record-source">
-          <label htmlFor="record-source">Audio source</label>
-          <select
-            id="record-source"
-            value={source}
-            disabled={busy}
-            onChange={(event) => {
-              setSource(event.target.value === 'tab' ? 'tab' : 'microphone');
-            }}
-          >
-            <option value="microphone">Microphone</option>
-            <option value="tab">Browser tab</option>
-          </select>
-          {source === 'tab' && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={includeMicrophone}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setIncludeMicrophone(event.target.checked);
-                  }}
-                />{' '}
-                Include my microphone
-              </label>
-              <p>
-                Select a browser tab and enable audio sharing. Chrome or Edge on desktop is
-                recommended.
-              </p>
-            </>
-          )}
-        </div>
       )}
       {!live && (
         <EventPicker
