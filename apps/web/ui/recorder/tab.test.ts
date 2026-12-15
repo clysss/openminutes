@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openTab } from './tab.js';
+import { openTab, tabCaptureUnavailableReason } from './tab.js';
 
 class Track extends EventTarget {
   readyState = 'live';
@@ -86,6 +86,41 @@ afterEach(() => {
 });
 
 describe('recording tab audio', () => {
+  it('enables supported desktop Chromium and explains unsupported browsers and insecure origins', () => {
+    setup();
+    const mediaDevices = { getDisplayMedia: vi.fn() };
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36',
+      platform: 'Linux x86_64',
+      maxTouchPoints: 0,
+      mediaDevices,
+    });
+    expect(tabCaptureUnavailableReason()).toBeUndefined();
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 Firefox/133.0',
+      platform: 'Linux x86_64',
+      maxTouchPoints: 0,
+      mediaDevices,
+    });
+    expect(tabCaptureUnavailableReason()).toContain('desktop Chromium');
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 Android Chrome/131.0.0.0',
+      platform: 'Linux arm',
+      maxTouchPoints: 5,
+      mediaDevices,
+    });
+    expect(tabCaptureUnavailableReason()).toContain('desktop Chromium');
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 Chrome/131.0.0.0',
+      platform: 'Linux x86_64',
+      maxTouchPoints: 0,
+      mediaDevices: {},
+    });
+    expect(tabCaptureUnavailableReason()).toContain('does not support');
+    vi.stubGlobal('window', { isSecureContext: false });
+    expect(tabCaptureUnavailableReason()).toContain('HTTPS');
+  });
+
   it('requests sharing immediately, mixes the optional microphone and releases every track', async () => {
     const fake = setup();
     const opening = openTab(true);
