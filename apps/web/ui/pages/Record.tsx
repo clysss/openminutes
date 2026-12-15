@@ -97,6 +97,9 @@ function Stage() {
   const [includeMicrophone, setIncludeMicrophone] = useState(
     () => session.source === 'tab' && Boolean(recorderSession.microphoneAnalyser),
   );
+  const [asking, setAsking] = useState(false);
+  const [pendingSource, setPendingSource] = useState<'microphone' | 'tab'>('microphone');
+  const config = usePhoneConfig();
   const now = useMemo(() => new Date(), []);
   const range = useMemo(() => windowAround(now, 3, 24), [now]);
   const found = useLinkableEvents(range.from, range.to);
@@ -122,7 +125,7 @@ function Stage() {
             <button
               type="button"
               aria-pressed={source === 'microphone'}
-              disabled={busy}
+              disabled={busy || !config}
               onClick={() => {
                 setSource('microphone');
               }}
@@ -138,31 +141,33 @@ function Stage() {
               <button
                 type="button"
                 aria-pressed={source === 'tab'}
-                disabled={busy || Boolean(tabUnavailable)}
+                disabled={busy || !config || Boolean(tabUnavailable)}
                 onClick={() => {
                   setSource('tab');
+                  setPendingSource('tab');
+                  setAsking(true);
                 }}
+                aria-label="Choose a browser tab and start recording"
+                title="Choose a browser tab and start recording"
               >
-                <BrowserTabIcon /> Browser tab
+                <BrowserTabIcon /> Choose tab
               </button>
             </span>
           </div>
           {tabUnavailable && <p id="record-tab-unavailable">{tabUnavailable}</p>}
+          <label>
+            <input
+              type="checkbox"
+              checked={includeMicrophone}
+              disabled={busy}
+              onChange={(event) => {
+                setIncludeMicrophone(event.target.checked);
+              }}
+            />{' '}
+            Also include my microphone with tab audio
+          </label>
           {source === 'tab' && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={includeMicrophone}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setIncludeMicrophone(event.target.checked);
-                  }}
-                />{' '}
-                Include my microphone
-              </label>
-              <p>Select a browser tab and enable audio sharing.</p>
-            </>
+            <p>Select a browser tab and enable audio sharing in the browser dialog.</p>
           )}
         </div>
       )}
@@ -242,47 +247,17 @@ function Stage() {
             <span className="record-side-spacer" />
           </>
         ) : (
-          <RecordStart
-            disabled={busy}
-            speakers={speakers}
-            eventId={eventId}
-            source={source}
-            includeMicrophone={includeMicrophone}
-          />
+          source === 'microphone' && (
+            <RecordStart
+              disabled={busy || !config}
+              onStart={() => {
+                setPendingSource('microphone');
+                setAsking(true);
+              }}
+            />
+          )
         )}
       </div>
-      <Notices />
-    </section>
-  );
-}
-
-function RecordStart({
-  disabled,
-  speakers,
-  eventId,
-  source,
-  includeMicrophone,
-}: {
-  disabled: boolean;
-  speakers: number | undefined;
-  eventId: string | undefined;
-  source: 'microphone' | 'tab';
-  includeMicrophone: boolean;
-}) {
-  const config = usePhoneConfig();
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <button
-        className="record-button"
-        aria-label="Start recording"
-        disabled={disabled || !config}
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        <span />
-      </button>
       {asking && config && (
         <ConsentDialog
           text={config.consentText}
@@ -291,11 +266,25 @@ function RecordStart({
           }}
           onConfirm={() => {
             setAsking(false);
-            void recorderSession.start(speakers, eventId, source, includeMicrophone);
+            void recorderSession.start(speakers, eventId, pendingSource, includeMicrophone);
           }}
         />
       )}
-    </>
+      <Notices />
+    </section>
+  );
+}
+
+function RecordStart({ disabled, onStart }: { disabled: boolean; onStart: () => void }) {
+  return (
+    <button
+      className="record-button"
+      aria-label="Start recording"
+      disabled={disabled}
+      onClick={onStart}
+    >
+      <span />
+    </button>
   );
 }
 
